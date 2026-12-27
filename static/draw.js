@@ -1021,6 +1021,65 @@ function getLayoutHalfStroke(layoutOptions, s) {
   return thickness * multiplier / 2;
 }
 
+function collectOccupiedRowKeys(ops, pipes, starts, visited, rowTopBase) {
+  const keys = new Set();
+  for (const op of ops) keys.add(op.rowKey);
+  for (const anchor of pipes) keys.add(anchor.rowKey);
+  for (const anchor of starts) keys.add(anchor.rowKey);
+  if (visited && Number.isFinite(rowTopBase)) {
+    for (const point of visited) {
+      if (point?.yi == null) continue;
+      keys.add(textRowKey(point.yi, rowTopBase));
+    }
+  }
+  return keys;
+}
+
+function mergeCanvasBounds(target, bounds) {
+  if (!bounds) return target;
+  target.minX = Math.min(target.minX, bounds.minX);
+  target.maxX = Math.max(target.maxX, bounds.maxX);
+  target.minY = Math.min(target.minY, bounds.minY);
+  target.maxY = Math.max(target.maxY, bounds.maxY);
+  return target;
+}
+
+function boundsFromGridAnchors(anchors, s, halfStroke, italicsMode) {
+  const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const anchor of anchors) {
+    const c = applyItalicsTransform(toCanvas(anchor, s), s, italicsMode);
+    bounds.minX = Math.min(bounds.minX, c.x - halfStroke);
+    bounds.maxX = Math.max(bounds.maxX, c.x + halfStroke);
+    bounds.minY = Math.min(bounds.minY, c.y - halfStroke);
+    bounds.maxY = Math.max(bounds.maxY, c.y + halfStroke);
+  }
+  return bounds;
+}
+
+/** Each occupied text row contributes a full 8-cell band (invisible glyphs still reserve a line). */
+function boundsFromTextRows(rowKeys, s, halfStroke) {
+  const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const rowKey of rowKeys) {
+    bounds.minY = Math.min(bounds.minY, rowKey * s - halfStroke);
+    bounds.maxY = Math.max(bounds.maxY, (rowKey + 8) * s + halfStroke);
+  }
+  if (!Number.isFinite(bounds.minY)) return null;
+  return bounds;
+}
+
+function layoutContentCanvasBounds(ops, pipes, starts, visited, rowTopBase, s, halfStroke, italicsMode) {
+  const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const op of ops) {
+    mergeCanvasBounds(bounds, getOpVisualCanvasBounds(op, s, halfStroke, italicsMode));
+  }
+  mergeCanvasBounds(bounds, boundsFromGridAnchors(pipes, s, halfStroke, italicsMode));
+  mergeCanvasBounds(bounds, boundsFromGridAnchors(starts, s, halfStroke, italicsMode));
+  const rowKeys = collectOccupiedRowKeys(ops, pipes, starts, visited, rowTopBase);
+  mergeCanvasBounds(bounds, boundsFromTextRows(rowKeys, s, halfStroke));
+  if (!Number.isFinite(bounds.minX) || !Number.isFinite(bounds.minY)) return null;
+  return bounds;
+}
+
 function shiftDrawOpCanvasX(op, shiftCanvas, s) {
   if (shiftCanvas === 0) return;
   if (op.type === 'line') {
@@ -1058,17 +1117,35 @@ function shiftGridAnchorY(anchor, shiftCanvas, s) {
 function applyRowCentering(ops, pipes, starts, pad, gridX, s, layoutOptions = {}) {
   const italicsMode = layoutOptions.italics !== false;
   const halfStroke = getLayoutHalfStroke(layoutOptions, s);
+  const rowTopBase = layoutOptions.rowTopBase;
+  const visited = layoutOptions.visited;
   const maxX = gridX - pad.right;
   const drawableCenterCanvas = (pad.left + maxX) * s / 2;
   const rowBounds = new Map();
 
-  for (const op of ops) {
-    const bounds = getOpVisualCanvasBounds(op, s, halfStroke, italicsMode);
-    if (!bounds) continue;
-    if (!rowBounds.has(op.rowKey)) rowBounds.set(op.rowKey, { minX: Infinity, maxX: -Infinity });
-    const row = rowBounds.get(op.rowKey);
+  function includeInRow(rowKey, bounds) {
+    if (!bounds || rowKey == null) return;
+    if (!rowBounds.has(rowKey)) rowBounds.set(rowKey, { minX: Infinity, maxX: -Infinity });
+    const row = rowBounds.get(rowKey);
     row.minX = Math.min(row.minX, bounds.minX);
     row.maxX = Math.max(row.maxX, bounds.maxX);
+  }
+
+  for (const op of ops) {
+    includeInRow(op.rowKey, getOpVisualCanvasBounds(op, s, halfStroke, italicsMode));
+  }
+  for (const anchor of pipes) {
+    includeInRow(anchor.rowKey, boundsFromGridAnchors([anchor], s, halfStroke, italicsMode));
+  }
+  for (const anchor of starts) {
+    includeInRow(anchor.rowKey, boundsFromGridAnchors([anchor], s, halfStroke, italicsMode));
+  }
+
+  const occupiedRowKeys = collectOccupiedRowKeys(ops, pipes, starts, visited, rowTopBase);
+  for (const rowKey of occupiedRowKeys) {
+    if (rowBounds.has(rowKey)) continue;
+    const padXi = pad.left * s;
+    includeInRow(rowKey, { minX: padXi - halfStroke, maxX: padXi + halfStroke, minY: 0, maxY: 0 });
   }
 
   const rowShifts = new Map();
@@ -1091,20 +1168,17 @@ function applyRowCentering(ops, pipes, starts, pad, gridX, s, layoutOptions = {}
 function applyVerticalCentering(ops, pipes, starts, pad, canvasHeight, s, layoutOptions = {}) {
   const italicsMode = layoutOptions.italics !== false;
   const halfStroke = getLayoutHalfStroke(layoutOptions, s);
+  const rowTopBase = layoutOptions.rowTopBase;
+  const visited = layoutOptions.visited;
   const drawableTop = pad.top * s;
   const drawableBottom = canvasHeight - pad.top * s;
   const drawableCenterCanvas = (drawableTop + drawableBottom) / 2;
-  let minY = Infinity;
-  let maxY = -Infinity;
-
-  for (const op of ops) {
-    const bounds = getOpVisualCanvasBounds(op, s, halfStroke, italicsMode);
-    if (!bounds) continue;
-    minY = Math.min(minY, bounds.minY);
-    maxY = Math.max(maxY, bounds.maxY);
-  }
-
-  if (!Number.isFinite(minY) || !Number.isFinite(maxY)) return;
+  const contentBounds = layoutContentCanvasBounds(
+    ops, pipes, starts, visited, rowTopBase, s, halfStroke, italicsMode
+  );
+  if (!contentBounds) return;
+  const minY = contentBounds.minY;
+  const maxY = contentBounds.maxY;
 
   const shiftCanvas = drawableCenterCanvas - (minY + maxY) / 2;
   for (const op of ops) {
@@ -1176,11 +1250,12 @@ function buildOps(coloredItems, s=8, pad={left:1, top:1, right:1}, gridX=Math.fl
     yi = state.yi;
   }
 
+  const layoutContext = { ...layoutOptions, visited, rowTopBase };
   if (centerHorizontal) {
-    applyRowCentering(ops, pipes, starts, pad, gridX, s, layoutOptions);
+    applyRowCentering(ops, pipes, starts, pad, gridX, s, layoutContext);
   }
   if (centerVertical && layoutOptions.canvasHeight) {
-    applyVerticalCentering(ops, pipes, starts, pad, layoutOptions.canvasHeight, s, layoutOptions);
+    applyVerticalCentering(ops, pipes, starts, pad, layoutOptions.canvasHeight, s, layoutContext);
   }
 
   return { ops, visited, pipes, starts };

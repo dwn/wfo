@@ -1,6 +1,6 @@
 {
   "options": {
-    "size": 32,
+    "size": 36,
     "backgroundColor": "#0040FF",
     "italics": false,
     "animate": false,
@@ -12,7 +12,7 @@
     },
     "calligraphy": false,
     "center": true,
-    "centerVertical": true
+    "centerVertical": false
   },
   "rule": "{use_rule 0.2}",
   "input": "k\n&\nv"

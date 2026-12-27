@@ -1,6 +1,6 @@
 {
   "options": {
-    "size": 10,
+    "size": 32,
     "backgroundColor": "#36FF00",
     "italics": false,
     "animate": false,
@@ -14,6 +14,6 @@
     "center": true,
     "centerVertical": true
   },
-  "rule": "{use_rule 0.13}",
-  "input": "lazela\nthaney"
+  "rule": "{use_rule 0.2}",
+  "input": "l\n@\nj"
 }
