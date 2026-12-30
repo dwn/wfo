@@ -1,6 +1,6 @@
 {
   "options": {
-    "size": 30,
+    "size": 18,
     "backgroundColor": "#700000",
     "italics": false,
     "animate": false,
@@ -11,8 +11,9 @@
       "col": 1
     },
     "center": true,
-    "centerVertical": true
+    "centerVertical": true,
+    "calligraphy": false
   },
   "rule": "{use_rule 0.13}",
-  "input": "Mn\nTc\nRe"
+  "input": "p⌇.94"
 }

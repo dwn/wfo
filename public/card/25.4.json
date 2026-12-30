@@ -1,6 +1,6 @@
 {
   "options": {
-    "size": 30,
+    "size": 18,
     "backgroundColor": "#00A0FF",
     "italics": false,
     "animate": false,
@@ -11,8 +11,9 @@
       "col": 2
     },
     "center": true,
-    "centerVertical": true
+    "centerVertical": true,
+    "calligraphy": false
   },
   "rule": "{use_rule 0.13}",
-  "input": "Zn\nCd\nHg"
+  "input": "n\n.94"
 }

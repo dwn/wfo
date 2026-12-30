@@ -11,7 +11,8 @@
       "col": 1
     },
     "center": true,
-    "centerVertical": true
+    "centerVertical": true,
+    "calligraphy": false
   },
   "rule": "{use_rule 0.13}",
   "input": "p⌇.94"

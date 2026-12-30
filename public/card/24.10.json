@@ -1,18 +1,19 @@
 {
   "options": {
     "size": 18,
-    "backgroundColor": "#36FF00",
+    "backgroundColor": "#4B0080",
     "italics": false,
     "animate": false,
     "svgColor": true,
     "svgBackground": " ",
     "position": {
-      "row": 5,
+      "row": 4,
       "col": 2
     },
     "center": true,
-    "centerVertical": true
+    "centerVertical": true,
+    "calligraphy": false
   },
   "rule": "{use_rule 0.13}",
-  "input": "π⌇⌇.14"
+  "input": "πo⌇.14"
 }
