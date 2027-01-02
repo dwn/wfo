@@ -11,8 +11,9 @@
       "col": 2
     },
     "center": true,
-    "centerVertical": true
+    "centerVertical": true,
+    "calligraphy": false
   },
   "rule": "{use_rule 0.13}",
-  "input": "Z⌇91"
+  "input": "n"
 }

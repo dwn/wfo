@@ -11,8 +11,9 @@
       "col": 3
     },
     "center": true,
-    "centerVertical": true
+    "centerVertical": true,
+    "calligraphy": false
   },
   "rule": "{use_rule 0.13}",
-  "input": "ν⌇ε~0"
+  "input": "ν"
 }
